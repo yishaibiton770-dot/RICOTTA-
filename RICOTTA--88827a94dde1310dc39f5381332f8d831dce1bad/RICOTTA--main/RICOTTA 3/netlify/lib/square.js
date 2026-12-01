@@ -1,13 +1,24 @@
 const { localParts, isProduction } = require("./store");
 
+function sandboxConfig() {
+  return { host: "https://connect.squareupsandbox.com", token: process.env.SQUARE_SANDBOX_ACCESS_TOKEN, location: process.env.SQUARE_SANDBOX_LOCATION_ID };
+}
+
 function squareConfig(context) {
   return isProduction(context)
     ? { host: "https://connect.squareup.com", token: process.env.SQUARE_ACCESS_TOKEN, location: process.env.SQUARE_LOCATION_ID || "L54AH5T8V5HVN" }
-    : { host: "https://connect.squareupsandbox.com", token: process.env.SQUARE_SANDBOX_ACCESS_TOKEN, location: process.env.SQUARE_SANDBOX_LOCATION_ID };
+    : sandboxConfig();
 }
 
-async function square(context, path, method = "GET", body) {
-  const { host, token, location } = squareConfig(context);
+function square(context, path, method, body) {
+  return squareRequest(squareConfig(context), path, method, body);
+}
+
+function squareSandbox(path, method, body) {
+  return squareRequest(sandboxConfig(), path, method, body);
+}
+
+async function squareRequest({ host, token, location }, path, method = "GET", body) {
   if (!token || !location) throw new Error("Square is not configured for this deploy context.");
   const response = await fetch(host + path, {
     method,
@@ -73,4 +84,4 @@ async function paidOrders(context, from, to) {
   return orders.sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-module.exports = { square, squareConfig, netUnits, paidOrders };
+module.exports = { square, squareConfig, squareSandbox, sandboxConfig, netUnits, paidOrders };
