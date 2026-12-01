@@ -115,6 +115,22 @@ legend { font-weight: 700; padding-inline: .35rem; }
 .order-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; font-size: .94rem; }
 .order-item small { max-width: 100%; overflow-wrap: anywhere; color: var(--soft); }
 .empty { color: var(--soft); padding: .5rem 0; }
+.test-fields { border: 0; padding: 0; }
+.test-fields legend { margin-bottom: .7rem; padding: 0; }
+.test-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 8rem) auto; align-items: end; gap: .75rem; }
+.test-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.test-actions a { display: inline-flex; align-items: center; text-decoration: none; }
+#order-test-status { margin-block: .8rem; }
+.test-ticket { max-width: 31rem; margin-top: .9rem; }
+.test-ticket header { text-align: center; overflow-wrap: anywhere; }
+.test-ticket header h3 { margin-block: .35rem; }
+.test-ticket-items, .test-ticket-totals { display: grid; gap: .32rem; margin: 0; padding: .55rem 0; }
+.test-ticket-items { border-block: 1px solid var(--line); list-style: none; }
+.test-ticket-items li, .test-ticket-totals div { display: flex; justify-content: space-between; gap: .5rem; }
+.test-ticket-totals dd { margin: 0; }
+.test-ticket-totals div:last-child, .test-ticket-note { font-weight: 700; }
+.test-ticket-note { border-top: 1px solid var(--line); padding-top: .55rem; text-align: center; }
+#test-ticket-actions { margin-block-start: .7rem; }
 @media (max-width: 590px) {
   .shell { width: calc(100% - 1.5rem); }
   .topbar .wordmark { font-size: .98rem; }
@@ -125,9 +141,23 @@ legend { font-weight: 700; padding-inline: .35rem; }
   .banner-editor { grid-template-columns: 1fr; }
   .fields { gap: .65rem; }
   .card-title { flex-wrap: wrap; }
+  .test-item { grid-template-columns: minmax(0, 1fr) minmax(4rem, 5rem) auto; gap: .4rem; }
+  .test-item .remove { padding-inline: .45rem; }
+  .test-actions > * { white-space: normal; }
 }
 @media (max-width: 370px) {
   .section-title { align-items: flex-start; }
   .section-title button { padding-inline: .55rem; }
   .hours-row { gap: .35rem; }
+}
+@media print {
+  body.print-order-test { background: white; color: black; }
+  .print-order-test .topbar, .print-order-test .workspace > :not(#order-tests),
+  .print-order-test #order-tests > :not(#test-ticket) { display: none !important; }
+  .print-order-test .workspace, .print-order-test #order-tests { width: 100%; padding: 0; margin: 0; }
+  .print-order-test #test-ticket {
+    color: black; background: white; width: 100%; max-width: 72mm;
+    margin: 0 auto; padding: 0; border: 0; border-radius: 0;
+  }
+  .print-order-test .test-ticket-items li { break-inside: avoid; }
 }

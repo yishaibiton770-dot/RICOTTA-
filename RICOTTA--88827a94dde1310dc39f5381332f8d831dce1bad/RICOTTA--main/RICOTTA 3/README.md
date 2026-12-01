@@ -17,4 +17,10 @@ The storefront and the management interface use the same Netlify Blobs settings.
 - Messages appear on the public storefront on the chosen dates in New York time. Team reminders are dated notes in the admin interface.
 - Product photos accept JPG, PNG, and WebP up to 2 MB. Hiding a product lets you restore it later.
 
+## Order tests
+
+- Open the admin **בדיקות** tab. Choose products and, optionally, a pickup slot. The test uses saved prices and checks the selected slot against the saved hours and current limits. It works while public ordering is paused and does not create reservations.
+- Use **הפקת כרטיס בדיקה** and **הדפסת כרטיס בדיקה** for a marked sample ticket. The browser prints to a printer available on the operator's device. For a Square POS printer hardware test, use **Print test** in Square's printer settings.
+- To enable the test checkout button, set `SQUARE_SANDBOX_ACCESS_TOKEN` and `SQUARE_SANDBOX_LOCATION_ID` in the Functions scope of the desired deploy context, then redeploy. The button always uses the Sandbox host and accepts only a Sandbox payment link. Use Square test payment details and sample customer information.
+
 Deploy Previews use a deploy-specific store and Square Sandbox. Netlify only runs scheduled functions automatically on production deploys.

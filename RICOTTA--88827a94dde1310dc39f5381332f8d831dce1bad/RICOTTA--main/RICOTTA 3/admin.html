@@ -50,6 +50,7 @@
         <button type="button" data-panel="schedule" aria-pressed="false">שעות ומכסות</button>
         <button type="button" data-panel="messages" aria-pressed="false">הודעות ותזכורות</button>
         <button type="button" data-panel="orders" aria-pressed="false">הזמנות</button>
+        <button type="button" data-panel="order-tests" aria-pressed="false">בדיקות</button>
       </nav>
 
       <div class="savebar">
@@ -119,6 +120,56 @@
         <div id="order-days" class="day-list"></div>
         <p id="orders-status" class="feedback" role="status"></p>
         <div id="orders-list" class="stack"></div>
+      </section>
+
+      <section id="order-tests" class="panel" aria-labelledby="order-tests-title" hidden>
+        <div class="section-title">
+          <div><h2 id="order-tests-title">בדיקת הזמנה</h2><p>בדקו את התפריט והשעות שנשמרו בלי לתפוס מקום במכסה, גם כשההזמנות מושהות.</p></div>
+        </div>
+        <form id="order-test-form" class="card">
+          <fieldset id="order-test-fields" class="stack test-fields" disabled>
+            <legend>פרטי הזמנת הבדיקה</legend>
+            <div id="order-test-items" class="stack"></div>
+            <div><button type="button" class="secondary" id="add-test-item">+ הוספת מוצר לבדיקה</button></div>
+            <div class="fields">
+              <label>תאריך איסוף <select id="test-pickup-date"></select></label>
+              <label>שעת איסוף (ניו יורק) <select id="test-pickup-time" dir="ltr" required disabled></select></label>
+            </div>
+            <p id="test-availability" class="field-help"></p>
+            <div class="test-actions">
+              <button type="submit" value="sample" class="primary">הפקת כרטיס בדיקה</button>
+              <button type="submit" value="sandbox" class="secondary" id="test-sandbox" disabled>יצירת קישור לתשלום ניסיון</button>
+            </div>
+            <p id="test-sandbox-info" class="field-help" role="status"></p>
+          </fieldset>
+        </form>
+        <p id="order-test-status" class="feedback" role="status"></p>
+        <article id="test-ticket" class="card test-ticket stack" aria-labelledby="test-ticket-title" hidden>
+          <header>
+            <p id="test-ticket-business" class="wordmark" dir="auto"></p>
+            <h3 id="test-ticket-title">הזמנת בדיקה · TEST ORDER</h3>
+            <p id="test-ticket-id" dir="ltr"></p>
+          </header>
+          <p id="test-ticket-pickup"></p>
+          <ul id="test-ticket-items" class="test-ticket-items"></ul>
+          <dl class="test-ticket-totals">
+            <div><dt>סכום מוצרים</dt><dd id="test-subtotal" dir="ltr"></dd></div>
+            <div><dt>מס משוער</dt><dd id="test-tax" dir="ltr"></dd></div>
+            <div><dt>סה״כ לבדיקה</dt><dd id="test-total" dir="ltr"></dd></div>
+          </dl>
+          <p class="test-ticket-note">כרטיס לדוגמה בלבד · אין להכין את ההזמנה</p>
+        </article>
+        <div id="test-ticket-actions" class="test-actions" hidden>
+          <button type="button" class="secondary" id="print-test-ticket">הדפסת כרטיס בדיקה</button>
+          <a id="test-payment-link" class="primary" href="#" target="_blank" rel="noopener noreferrer" hidden>פתיחת תשלום ב־Square Sandbox</a>
+        </div>
+        <template id="test-item-template">
+          <div class="test-item">
+            <label>מוצר <select class="test-product" required></select></label>
+            <label>כמות <input class="test-quantity" type="number" value="1" min="1" max="5000" step="1" required></label>
+            <button type="button" class="remove remove-test-item">הסרה</button>
+          </div>
+        </template>
       </section>
     </main>
   </div>

@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const FUNCTIONS = "/.netlify/functions/";
 const SESSION = "/api/admin/session";
+const ORDER_TESTS = "/api/admin/order-tests";
 const WEEKDAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const quote = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -13,6 +14,9 @@ let dirty = false;
 let saving = false;
 let uploads = 0;
 let ordersRequest = 0;
+let orderTestsRequest = 0;
+let orderTestOptions = null;
+let sandboxAttempt = null;
 
 async function request(url, options) {
   const response = await fetch(url, options);
@@ -51,6 +55,7 @@ async function enter() {
   setDirty(false);
   feedback("feedback", "");
   if (!$("orders").hidden) loadOrders();
+  if (!$("order-tests").hidden) loadOrderTests();
 }
 
 async function restoreSession() {
@@ -85,6 +90,9 @@ $("logout").addEventListener("click", async () => {
     ordersRequest++;
     $("orders-list").replaceChildren();
     $("order-days").replaceChildren();
+    orderTestsRequest++;
+    orderTestOptions = null;
+    clearTestTicket();
     settings = undefined;
     setDirty(false);
     showLogin();
@@ -120,6 +128,7 @@ document.querySelector(".section-nav").addEventListener("click", event => {
     $(button.dataset.panel).hidden = !selected;
   }
   if (target.dataset.panel === "orders") loadOrders();
+  if (target.dataset.panel === "order-tests") loadOrderTests();
 });
 
 $("save").addEventListener("click", async () => {
@@ -139,6 +148,7 @@ $("save").addEventListener("click", async () => {
     renderSettings();
     feedback("feedback", "השינויים נשמרו.");
     if (!$("orders").hidden) loadOrders();
+    if (!$("order-tests").hidden) loadOrderTests();
   } catch (error) {
     feedback("feedback", error.message, true);
   } finally {
@@ -436,5 +446,181 @@ async function loadOrders() {
     feedback("orders-status", error.message, true);
   }
 }
+
+function testMoney(cents) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+}
+
+function clearTestTicket() {
+  $("test-ticket").hidden = true;
+  $("test-ticket-actions").hidden = true;
+  $("test-payment-link").hidden = true;
+  $("test-payment-link").removeAttribute("href");
+  sandboxAttempt = null;
+}
+
+function appendTestItem() {
+  const products = orderTestOptions?.products || [];
+  const selectedIds = new Set([...$("order-test-items").querySelectorAll(".test-product")].map(select => Number(select.value)));
+  const next = products.find(product => !selectedIds.has(product.id));
+  if (!next) return;
+  const fragment = $("test-item-template").content.cloneNode(true);
+  const select = fragment.querySelector("select");
+  for (const product of products) select.add(new Option(product.name + " · " + testMoney(product.price), product.id));
+  select.value = String(next.id);
+  $("order-test-items").append(fragment);
+  updateTestItemButtons();
+  return select;
+}
+
+function updateTestItemButtons() {
+  const items = [...$("order-test-items").querySelectorAll(".test-item")];
+  $("add-test-item").disabled = items.length >= orderTestOptions.products.length;
+  for (const item of items) item.querySelector("button").disabled = items.length === 1;
+}
+
+function updateTestPickup() {
+  const day = orderTestOptions?.days.find(item => item.date === $("test-pickup-date").value);
+  const time = $("test-pickup-time");
+  time.replaceChildren();
+  time.disabled = !day;
+  if (!day) {
+    const empty = new Option("ללא שעת איסוף", "");
+    empty.dir = "rtl";
+    time.add(empty);
+    $("test-availability").textContent = "לכרטיס דוגמה ללא בדיקת שעות ומכסה, השאירו את התאריך ריק.";
+    return;
+  }
+  for (const slot of day.slots) time.add(new Option(slot.from + "–" + slot.to, slot.from));
+  $("test-availability").textContent = day.ordersLeft === 0 || day.unitsLeft === 0
+    ? "המכסה בתאריך הזה מלאה."
+    : "יתרה במכסה ליום הזה " + day.unitsLeft + " פריטים" +
+      (day.ordersLeft === null ? "." : " ו־" + day.ordersLeft + " הזמנות.");
+}
+
+async function loadOrderTests() {
+  const current = ++orderTestsRequest;
+  orderTestOptions = null;
+  $("order-test-fields").disabled = true;
+  $("order-test-items").replaceChildren();
+  $("test-sandbox-info").textContent = "";
+  clearTestTicket();
+  feedback("order-test-status", "טוענים את התפריט והשעות לבדיקה…");
+  try {
+    const options = await request(ORDER_TESTS);
+    if (current !== orderTestsRequest) return;
+    orderTestOptions = options;
+    if (!options.products.length) {
+      feedback("order-test-status", "כדי להריץ בדיקה צריך לפחות מוצר אחד שמוצג בתפריט.", true);
+      return;
+    }
+    appendTestItem();
+    const date = $("test-pickup-date");
+    date.replaceChildren(new Option("ללא תאריך · כרטיס לדוגמה", ""));
+    for (const day of options.days) date.add(new Option(dateLabel(day.date), day.date));
+    date.value = options.days.find(day => day.unitsLeft > 0 && day.ordersLeft !== 0)?.date || "";
+    updateTestPickup();
+    $("test-sandbox").disabled = !options.sandboxEnabled;
+    $("test-sandbox-info").textContent = options.sandboxEnabled
+      ? "לתשלום ניסיון השתמשו בפרטי בדיקה של Square Sandbox."
+      : "הפקת כרטיס זמינה. תשלום ניסיון דורש חיבור ל־Square Sandbox.";
+    $("order-test-fields").disabled = false;
+    feedback("order-test-status", options.paused ? "ההזמנות באתר מושהות. אפשר לבדוק לפי השעות שנשמרו." : "");
+  } catch (error) {
+    if (current === orderTestsRequest) feedback("order-test-status", error.message, true);
+  }
+}
+
+function renderTestTicket(ticket, paymentUrl) {
+  $("test-ticket-business").textContent = ticket.business;
+  $("test-ticket-id").textContent = ticket.id;
+  const pickup = ticket.pickup;
+  const pickupLabel = $("test-ticket-pickup");
+  if (pickup) {
+    const slot = document.createElement("bdi");
+    slot.dir = "ltr";
+    slot.textContent = pickup.from + "–" + pickup.to;
+    pickupLabel.replaceChildren("איסוף " + dateLabel(pickup.date) + " · ", slot, " · ניו יורק");
+  } else {
+    pickupLabel.textContent = "כרטיס דוגמה ללא שעת איסוף";
+  }
+  $("test-ticket-items").replaceChildren(...ticket.lines.map(item => {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    name.dir = "auto";
+    name.textContent = item.quantity + " × " + item.name;
+    const amount = document.createElement("bdi");
+    amount.textContent = testMoney(item.quantity * item.unitCents);
+    row.append(name, amount);
+    return row;
+  }));
+  $("test-subtotal").textContent = testMoney(ticket.subtotal);
+  $("test-tax").textContent = testMoney(ticket.estimatedTax);
+  $("test-total").textContent = testMoney(ticket.total);
+  $("test-ticket").hidden = false;
+  $("test-ticket-actions").hidden = false;
+  if (paymentUrl) {
+    $("test-payment-link").href = paymentUrl;
+    $("test-payment-link").hidden = false;
+  }
+}
+
+$("order-test-form").addEventListener("input", () => {
+  clearTestTicket();
+  feedback("order-test-status", "");
+});
+$("test-pickup-date").addEventListener("change", updateTestPickup);
+
+$("add-test-item").addEventListener("click", () => {
+  const select = appendTestItem();
+  if (select) {
+    clearTestTicket();
+    select.focus();
+  }
+});
+
+$("order-test-items").addEventListener("click", event => {
+  const remove = event.target.closest(".remove-test-item");
+  if (!remove) return;
+  remove.closest(".test-item").remove();
+  clearTestTicket();
+  updateTestItemButtons();
+  $("add-test-item").focus();
+});
+
+$("order-test-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const fields = $("order-test-fields");
+  if (!orderTestOptions || fields.disabled) return;
+  const mode = event.submitter?.value === "sandbox" ? "sandbox" : "sample";
+  const cartItems = [...$("order-test-items").querySelectorAll(".test-item")].map(item => {
+    const id = Number(item.querySelector(".test-product").value);
+    const product = orderTestOptions.products.find(candidate => candidate.id === id);
+    return { id, quantity: item.querySelector(".test-quantity").valueAsNumber, unitAmountCents: product?.price };
+  });
+  if (mode === "sandbox" && !sandboxAttempt) sandboxAttempt = crypto.randomUUID();
+  const data = { cartItems, mode, pickupDate: $("test-pickup-date").value, pickupTime: $("test-pickup-time").value,
+    attemptId: sandboxAttempt };
+  const current = ++orderTestsRequest;
+  fields.disabled = true;
+  feedback("order-test-status", "מריצים בדיקה…");
+  try {
+    const { ticket, paymentUrl } = await request(ORDER_TESTS, json("POST", data));
+    if (current !== orderTestsRequest) return;
+    clearTestTicket();
+    renderTestTicket(ticket, paymentUrl);
+    feedback("order-test-status", paymentUrl ? "קישור הבדיקה מוכן." : "כרטיס הבדיקה מוכן להדפסה.");
+  } catch (error) {
+    if (current === orderTestsRequest) feedback("order-test-status", error.message, true);
+  } finally {
+    if (current === orderTestsRequest) fields.disabled = false;
+  }
+});
+
+$("print-test-ticket").addEventListener("click", () => {
+  document.body.classList.add("print-order-test");
+  window.addEventListener("afterprint", () => document.body.classList.remove("print-order-test"), { once: true });
+  window.print();
+});
 
 restoreSession();
